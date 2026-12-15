@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+    /* Amaira Pet Shop Brand Palette (Extracted from Logo) */
+    --color-brand-orange: #F27B29;
+    --color-brand-terracotta: #A84B36;
+    --color-brand-espresso: #4A231E;
+    --color-brand-blush: #F18A7E;
+    --color-brand-cream: #FFF8F3;
+    --color-brand-border: #F2E2D6;
+
+    /* Typography */
+    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-heading: "Outfit", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+    html, body {
+        overflow-x: hidden;
+        max-width: 100%;
+    }
+
+    h1, h2, h3, h4 {
+        font-family: var(--font-heading);
+    }
+}
