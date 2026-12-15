@@ -1,5 +1,5 @@
 @php
-    $phoneRaw   = preg_replace('/\D+/', '', (string) ($siteContact->phone ?? '9876543210'));
+    $phoneRaw   = preg_replace('/\D+/', '', (string) ($siteContact->phone ?? '9999558041'));
     $wpRaw      = preg_replace('/\D+/', '', (string) ($siteContact->wp_number ?? $phoneRaw));
     $wpIntl     = (strlen($wpRaw) === 10) ? ('91' . $wpRaw) : $wpRaw;
     $breedsHref = \Illuminate\Support\Facades\Route::has('breeds.index') ? route('breeds.index') : url('/breeds');

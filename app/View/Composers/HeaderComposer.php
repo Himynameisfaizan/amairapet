@@ -68,12 +68,12 @@ class HeaderComposer
     protected function getContact(): array
     {
         $fallback = [
-            'phone'         => '9876543210',
-            'wp_number'     => '9876543210',
+            'phone'         => '9999558041',
+            'wp_number'     => '9999558041',
             'contact_email' => 'info@amairapetshop.com',
             'email'         => 'info@amairapetshop.com',
             'address'       => 'New Delhi, India',
-            'working_hours' => 'Tue – Sun: 10:00 AM – 8:30 PM',
+            'working_hours' => 'Mon – Sun: 10:00 AM – 8:30 PM',
             'facebook'      => '',
             'instagram'     => '',
             'youtube'       => '',

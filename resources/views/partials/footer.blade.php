@@ -1,8 +1,8 @@
 @php
-    $phoneRaw   = preg_replace('/\D+/', '', (string) ($siteContact->phone ?? '9876543210'));
+    $phoneRaw   = preg_replace('/\D+/', '', (string) ($siteContact->phone ?? '+91 9999558041'));
     $wpRaw      = preg_replace('/\D+/', '', (string) ($siteContact->wp_number ?? $phoneRaw));
     $wpIntl     = (strlen($wpRaw) === 10) ? ('91' . $wpRaw) : $wpRaw;
-    $displayTel = $phoneRaw ? ('+91 ' . substr($phoneRaw, -10, 5) . ' ' . substr($phoneRaw, -5)) : '+91 98765 43210';
+    $displayTel = $phoneRaw ? ('+91 ' . substr($phoneRaw, -10, 5) . ' ' . substr($phoneRaw, -5)) : '+91 9999558041';
     $email      = $siteContact->contact_email ?: ($siteContact->email ?? 'info@amairapetshop.com');
     $address    = $siteContact->address ?? 'New Delhi, India';
     $hours      = $siteContact->working_hours ?? 'Tue – Sun: 10:00 AM – 8:30 PM';
