@@ -24,3 +24,58 @@
         font-family: var(--font-heading);
     }
 }
+
+/* =========================================================
+   AMAIRA SMOOTH ANIMATIONS (Zero-Bloat Native CSS)
+========================================================= */
+
+/* Scroll-reveal fade & lift */
+.amaira-reveal {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+.amaira-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Subtle floating stamp animation */
+@keyframes amairaFloat {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-6px); }
+}
+
+.amaira-float-slow {
+    animation: amairaFloat 4.2s ease-in-out infinite;
+}
+
+/* Seamless Polaroid Happy Families Ribbon */
+@keyframes amairaPolaroidScroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+.amaira-polaroid-track {
+    animation: amairaPolaroidScroll 34s linear infinite;
+}
+
+.amaira-polaroid-track:hover {
+    animation-play-state: paused;
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+    .amaira-reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+    .amaira-float-slow,
+    .amaira-polaroid-track {
+        animation: none;
+    }
+}
