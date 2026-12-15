@@ -45,13 +45,15 @@ class HeaderComposer
             ? asset('uploads/' . ltrim($logos['favicon'], '/'))
             : asset('assets/img/logo.png');
 
-        // Merge any controller-provided $seo overrides with centralized SeoService
+       // Merge controller-provided $seo overrides once (never overwrite already-resolved SEO)
         $existingSeo = $view->getData()['seo'] ?? [];
-        $resolvedSeo = $this->seoService->resolve(
-            is_array($existingSeo) ? $existingSeo : [],
-            $contact,
-            $headerLogoUrl
-        );
+        $resolvedSeo = (is_array($existingSeo) && array_key_exists('global_schema_json', $existingSeo))
+           ? $existingSeo
+             : $this->seoService->resolve(
+        is_array($existingSeo) ? $existingSeo : [],
+        $contact,
+        $headerLogoUrl
+    );
 
         $view->with([
             'siteContact'    => $contact,

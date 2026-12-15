@@ -1,14 +1,35 @@
 @extends('layouts.app')
 
 @section('content')
-    {{-- Section 1: Editorial Warm-Luxury Hero Banner + 4-Pillar Trust Bar --}}
+    {{-- 1. Hero Banner + 4-Pillar Floating Trust Bar --}}
     @include('partials.home.hero-banner')
 
-    {{-- Section 2: Customer Trust Hub + Verified Rating + Happy Families Polaroid Wall --}}
+    {{-- 2. Customer Trust Hub + Verified Metrics + Polaroid Happy Families --}}
     @include('partials.home.customer-trust')
 
-    {{-- Section 3: Signature Filterable Pure Breeds Showcase --}}
+    {{-- 3. Signature Filterable Pure Breeds Showcase --}}
     @include('partials.home.featured-breeds')
+
+    {{-- 4. About Amaira Story & Founder Promise --}}
+    @include('partials.home.about-story')
+
+    {{-- 5. 4-Step Journey to Dog Parenthood + Amaira vs Typical Sellers --}}
+    @include('partials.home.adoption-journey')
+
+    {{-- 6. Google-Verified Style Pet Parent Reviews --}}
+    @include('partials.home.google-reviews')
+
+    {{-- 7. Adorable Puppy Moments Bento Gallery + Lightbox --}}
+    @include('partials.home.gallery-showcase')
+
+    {{-- 8. Pet Parent Care Guides & Latest Blog Articles --}}
+    @include('partials.home.latest-blogs')
+
+    {{-- 9. Interactive Puppy Parent FAQ Accordion --}}
+    @include('partials.home.faq-section')
+
+    {{-- 10. Visit Our Store Map + Instant Puppy Inquiry Form --}}
+    @include('partials.home.visit-inquiry')
 @endsection
 
 @push('scripts')
@@ -24,7 +45,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     observer.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
 
         revealEls.forEach(el => revealObserver.observe(el));
     } else {

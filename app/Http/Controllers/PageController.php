@@ -10,12 +10,11 @@ use Illuminate\Support\Facades\Schema;
 class PageController extends Controller
 {
     /**
-     * Home Page — Fetches Hero Banners, Happy Families, Categories & Featured Puppies
-     * Uses plain-array caching so Laravel's unserialize security never throws incomplete object errors.
+     * Complete Home Page — Fetches all dynamic sections with safe plain-array caching.
      */
     public function home()
     {
-        $homeData = Cache::remember('amaira_home_part1_data_v1', now()->addMinutes(10), function () {
+        $homeData = Cache::remember('amaira_home_full_data_v2', now()->addMinutes(10), function () {
             return [
                 'banners'         => $this->getActiveBanners(),
                 'hero'            => $this->getHeroFallback(),
@@ -23,16 +22,24 @@ class PageController extends Controller
                 'categories'      => $this->getFilterCategories(),
                 'featured_breeds' => $this->getFeaturedBreeds(),
                 'total_breeds'    => $this->getTotalBreedsCount(),
+                'about_us'        => $this->getAboutUs(),
+                'gallery_items'   => $this->getGalleryItems(),
+                'latest_blogs'    => $this->getLatestBlogs(),
+                'breed_options'   => $this->getBreedDropdownOptions(),
             ];
         });
 
-        // Hydrate plain arrays back to objects/collections cleanly
+        // Re-hydrate plain arrays back into objects & collections cleanly
         $banners        = collect($homeData['banners'])->map(fn ($row) => (object) $row);
         $hero           = !empty($homeData['hero']) ? (object) $homeData['hero'] : null;
         $happyCustomers = collect($homeData['happy_customers'])->map(fn ($row) => (object) $row);
         $categories     = collect($homeData['categories'])->map(fn ($row) => (object) $row);
         $featuredBreeds = collect($homeData['featured_breeds'])->map(fn ($row) => (object) $row);
         $totalBreeds    = (int) ($homeData['total_breeds'] ?? 0);
+        $aboutUs        = !empty($homeData['about_us']) ? (object) $homeData['about_us'] : null;
+        $galleryItems   = collect($homeData['gallery_items'])->map(fn ($row) => (object) $row);
+        $latestBlogs    = collect($homeData['latest_blogs'])->map(fn ($row) => (object) $row);
+        $breedOptions   = $homeData['breed_options'] ?? [];
 
         return view('pages.home', compact(
             'banners',
@@ -40,12 +47,62 @@ class PageController extends Controller
             'happyCustomers',
             'categories',
             'featuredBreeds',
-            'totalBreeds'
+            'totalBreeds',
+            'aboutUs',
+            'galleryItems',
+            'latestBlogs',
+            'breedOptions'
         ));
     }
 
     /**
-     * About Page — pulls dynamic meta from `about_us` or falls back to `meta` table
+     * Handle Home / Contact Puppy Inquiry Form -> stores cleanly in `inquiries` table.
+     */
+    public function storeInquiry(Request $request)
+    {
+        $validated = $request->validate([
+            'name'    => ['required', 'string', 'max:120'],
+            'phone'   => ['required', 'string', 'min:10', 'max:20'],
+            'email'   => ['nullable', 'email', 'max:150'],
+            'breed'   => ['nullable', 'string', 'max:150'],
+            'message' => ['nullable', 'string', 'max:1500'],
+        ], [
+            'name.required'  => 'Please enter your name.',
+            'phone.required' => 'Please enter a valid 10-digit phone or WhatsApp number.',
+        ]);
+
+        // Sanitize phone to 10 digits so it never exceeds `inquiries.phone` varchar(11)
+        $cleanPhone = substr(preg_replace('/\D+/', '', $validated['phone']), -10);
+        $breedName  = trim((string) ($validated['breed'] ?? ''));
+        $subject    = $breedName !== '' ? "Puppy Inquiry: {$breedName}" : 'General Puppy Inquiry';
+
+        try {
+            if (Schema::hasTable('inquiries')) {
+                DB::table('inquiries')->insert([
+                    'name'       => trim($validated['name']),
+                    'email'      => trim((string) ($validated['email'] ?? '')),
+                    'phone'      => $cleanPhone,
+                    'subject'    => $subject,
+                    'message'    => trim((string) ($validated['message'] ?? '')),
+                    'status'     => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            return redirect()
+                ->to(url()->previous() . '#inquiry-section')
+                ->withInput()
+                ->with('inquiry_error', 'Could not submit inquiry right now. Please call or WhatsApp us directly.');
+        }
+
+        return redirect()
+            ->to(url()->previous() . '#inquiry-section')
+            ->with('inquiry_success', 'Thank you, ' . trim($validated['name']) . '! Our Amaira Pet Shop specialist will contact you shortly with live puppy photos & vaccination details.');
+    }
+
+    /**
+     * About Page
      */
     public function about()
     {
@@ -94,7 +151,7 @@ class PageController extends Controller
     }
 
     /**
-     * Single Breed Detail Page — full dynamic SEO from `products` table
+     * Single Breed Detail Page
      */
     public function breedDetail(string $slug)
     {
@@ -119,7 +176,7 @@ class PageController extends Controller
     }
 
     /**
-     * Single Category Page — full dynamic SEO from `categories` table
+     * Single Category Page
      */
     public function category(string $slug)
     {
@@ -146,7 +203,7 @@ class PageController extends Controller
     }
 
     /**
-     * Single Blog Detail Page — full dynamic SEO from `blogs` table
+     * Single Blog Detail Page
      */
     public function blogDetail(string $slug)
     {
@@ -171,16 +228,13 @@ class PageController extends Controller
     }
 
     /* ================================================================
-       INTERNAL DATA FETCHERS (Always return plain arrays for safe cache)
+       INTERNAL DATA FETCHERS (Plain arrays only — 100% cache-safe)
     ================================================================ */
 
     protected function getActiveBanners(): array
     {
         try {
-            if (!Schema::hasTable('banners')) {
-                return [];
-            }
-
+            if (!Schema::hasTable('banners')) return [];
             return DB::table('banners')
                 ->where('status', 1)
                 ->orderBy('display_order', 'asc')
@@ -197,10 +251,7 @@ class PageController extends Controller
     protected function getHeroFallback(): array
     {
         try {
-            if (!Schema::hasTable('hero_section')) {
-                return [];
-            }
-
+            if (!Schema::hasTable('hero_section')) return [];
             $row = DB::table('hero_section')->orderBy('id', 'asc')->first();
             return $row ? (array) $row : [];
         } catch (\Throwable $e) {
@@ -211,10 +262,7 @@ class PageController extends Controller
     protected function getHappyCustomers(): array
     {
         try {
-            if (!Schema::hasTable('happy_customers')) {
-                return [];
-            }
-
+            if (!Schema::hasTable('happy_customers')) return [];
             return DB::table('happy_customers')
                 ->where('status', 1)
                 ->orderByDesc('id')
@@ -230,11 +278,8 @@ class PageController extends Controller
     protected function getFilterCategories(): array
     {
         try {
-            if (!Schema::hasTable('categories')) {
-                return [];
-            }
+            if (!Schema::hasTable('categories')) return [];
 
-            // Prefer grouped categories (cate_id 101-106) if available, otherwise top active categories
             $grouped = DB::table('categories')
                 ->where('status', 1)
                 ->whereBetween('cate_id', [101, 106])
@@ -262,10 +307,7 @@ class PageController extends Controller
     protected function getFeaturedBreeds(): array
     {
         try {
-            if (!Schema::hasTable('products')) {
-                return [];
-            }
-
+            if (!Schema::hasTable('products')) return [];
             return DB::table('products')
                 ->where('status', 1)
                 ->where(function ($q) {
@@ -274,18 +316,8 @@ class PageController extends Controller
                 ->orderByDesc('id')
                 ->limit(9)
                 ->get([
-                    'id',
-                    'pro_id',
-                    'pro_name',
-                    'brand_name',
-                    'pro_cate',
-                    'short_desc',
-                    'pro_img',
-                    'slug_url',
-                    'gender',
-                    'age',
-                    'size',
-                    'temper',
+                    'id', 'pro_id', 'pro_name', 'brand_name', 'pro_cate',
+                    'short_desc', 'pro_img', 'slug_url', 'gender', 'age', 'size', 'temper',
                 ])
                 ->map(fn ($row) => (array) $row)
                 ->all();
@@ -297,13 +329,69 @@ class PageController extends Controller
     protected function getTotalBreedsCount(): int
     {
         try {
-            if (!Schema::hasTable('products')) {
-                return 0;
-            }
-
+            if (!Schema::hasTable('products')) return 0;
             return (int) DB::table('products')->where('status', 1)->count();
         } catch (\Throwable $e) {
             return 0;
+        }
+    }
+
+    protected function getAboutUs(): array
+    {
+        try {
+            if (!Schema::hasTable('about_us')) return [];
+            $row = DB::table('about_us')->orderBy('id', 'asc')->first();
+            return $row ? (array) $row : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    protected function getGalleryItems(): array
+    {
+        try {
+            if (!Schema::hasTable('gallery')) return [];
+            return DB::table('gallery')
+                ->orderByDesc('ID')
+                ->limit(8)
+                ->get(['ID as id', 'image_name', 'image_path'])
+                ->map(fn ($row) => (array) $row)
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    protected function getLatestBlogs(): array
+    {
+        try {
+            if (!Schema::hasTable('blogs')) return [];
+            return DB::table('blogs')
+                ->where('status', 1)
+                ->orderByDesc('blog_id')
+                ->limit(3)
+                ->get(['blog_id', 'title', 'slug', 'author', 'image', 'description', 'created_at'])
+                ->map(fn ($row) => (array) $row)
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    protected function getBreedDropdownOptions(): array
+    {
+        try {
+            if (!Schema::hasTable('products')) return [];
+            return DB::table('products')
+                ->where('status', 1)
+                ->orderBy('pro_name', 'asc')
+                ->pluck('pro_name')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
         }
     }
 }

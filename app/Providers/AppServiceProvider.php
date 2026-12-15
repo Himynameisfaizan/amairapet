@@ -14,12 +14,14 @@ class AppServiceProvider extends ServiceProvider
     }
 
     public function boot(): void
-    {
-        // Automatically inject dynamic SEO + Header DB data into layout & header partials
-        View::composer([
-            'layouts.app',
-            'partials.seo-head',
-            'partials.header',
-        ], HeaderComposer::class);
-    }
+{
+    View::composer([
+        'layouts.app',
+        'pages.*',
+        'partials.seo-head',
+        'partials.header',
+        'partials.footer',
+        'partials.home.*',
+    ], HeaderComposer::class);
+}
 }

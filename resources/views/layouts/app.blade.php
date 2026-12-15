@@ -4,7 +4,7 @@
     {{-- Centralized Dynamic SEO: Meta Title, Desc, Keywords, Canonical, OG, JSON-LD Schema --}}
     @include('partials.seo-head')
 
-    {{-- Google Fonts: Outfit (Friendly Premium Headings) + Plus Jakarta Sans (Clean Body) --}}
+    {{-- Google Fonts: Outfit + Plus Jakarta Sans --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -22,10 +22,8 @@
         @yield('content')
     </main>
 
-    {{-- Footer placeholder (Next step mein design karenge) --}}
-    @hasSection('footer')
-        @yield('footer')
-    @endif
+    {{-- Global Luxury Espresso Footer + Floating Call/WhatsApp --}}
+    @include('partials.footer')
 
     {{-- Stacked Page & Partial Scripts --}}
     @stack('scripts')

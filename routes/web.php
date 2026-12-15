@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Route;
 // });
 
 Route::get('/', [PageController::class, 'home'])->name('home');
+Route::post('/inquiry', [PageController::class, 'storeInquiry'])->name('inquiry.store');
+
 Route::get('/about-us', [PageController::class, 'about'])->name('about');
 Route::get('/breeds', [PageController::class, 'breeds'])->name('breeds.index');
 Route::get('/breed/{slug}', [PageController::class, 'breedDetail'])->name('breeds.show');
