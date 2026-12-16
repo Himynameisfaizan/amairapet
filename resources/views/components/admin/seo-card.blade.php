@@ -64,8 +64,8 @@
 
             <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">JSON-LD Schema Markup (Optional — Valid JSON only)</label>
-                <textarea name="schema_markup" rows="5" placeholder='{"@context":"https://schema.org","@type":"WebPage"}'
-                          class="w-full rounded-xl border border-slate-200 bg-slate-950 text-emerald-300 font-mono text-xs px-3.5 py-3 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/10">{{ old('schema_markup', $schemaMarkup ?? '') }}</textarea>
+               <textarea name="schema_markup" rows="5" placeholder='{"@@context":"https://schema.org","@@type":"WebPage"}'
+          class="w-full rounded-xl border border-slate-200 bg-slate-950 text-emerald-300 font-mono text-xs px-3.5 py-3 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/10">{{ old('schema_markup', $schemaMarkup ?? '') }}</textarea>
             </div>
         </div>
     </div>
