@@ -7,11 +7,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class PageController extends Controller
 {
     /**
-     * Helper for cache TTL: 0 seconds in local debug mode, 5 minutes in production.
+     * Cache TTL: 0 seconds in local debug mode, 5 minutes in production.
      */
     protected function cacheTtl(): int
     {
@@ -19,7 +20,7 @@ class PageController extends Controller
     }
 
     /**
-     * Helper to run cached plain-array closures safely (never caches stdClass/Collections).
+     * Run cached plain-array closures safely (never caches stdClass/Collections).
      */
     protected function rememberArray(string $key, \Closure $callback): array
     {
@@ -27,6 +28,19 @@ class PageController extends Controller
         return $ttl > 0
             ? Cache::remember($key, now()->addSeconds($ttl), $callback)
             : $callback();
+    }
+
+    /**
+     * Replace any leftover legacy brand strings in DB text with Amaira Pet Shop.
+     */
+    protected function cleanBrand(?string $text): string
+    {
+        if (!$text) return '';
+        return str_ireplace(
+            ['Kyra Pet Shop', 'Kyra', 'kyrapetshop.in', 'kyrapetshop12@gmail.com'],
+            ['Amaira Pet Shop', 'Amaira', parse_url(url('/'), PHP_URL_HOST) ?: 'amairapetshop.com', 'info@amairapet.com'],
+            $text
+        );
     }
 
     /* ================================================================
@@ -38,14 +52,14 @@ class PageController extends Controller
             return [
                 'banners'         => $this->getActiveBanners(),
                 'hero'            => $this->getHeroFallback(),
-                'happy_customers' => $this->getHappyCustomers(),
+                'happy_customers' => $this->getHappyCustomers(12),
                 'categories'      => $this->getFilterCategories(),
-                'featured_breeds' => $this->getFeaturedBreeds(),
+                'featured_breeds' => $this->getFeaturedBreeds(9),
                 'total_breeds'    => $this->getTotalBreedsCount(),
                 'about_us'        => $this->getAboutUs(),
-                'testimonials'    => $this->getTestimonials(),
-                'gallery_items'   => $this->getGalleryItems(),
-                'latest_blogs'    => $this->getLatestBlogs(),
+                'testimonials'    => $this->getTestimonials(12),
+                'gallery_items'   => $this->getGalleryItems(8),
+                'latest_blogs'    => $this->getLatestBlogs(3),
                 'faqs'            => $this->getFaqs(),
                 'breed_options'   => $this->getBreedDropdownOptions(),
             ];
@@ -68,7 +82,7 @@ class PageController extends Controller
     }
 
     /* ================================================================
-       2. ABOUT US PAGE (/about-us)
+       2. ABOUT US + DROPDOWN PAGES + CONTACT
     ================================================================ */
     public function about()
     {
@@ -77,22 +91,20 @@ class PageController extends Controller
                 'about_us'       => $this->getAboutUs(),
                 'about_sections' => $this->getAboutSections(),
                 'certificates'   => $this->getCertificates(),
-                'testimonials'   => $this->getTestimonials(),
+                'testimonials'   => $this->getTestimonials(12),
                 'total_breeds'   => $this->getTotalBreedsCount(),
             ];
         });
 
-        $aboutUs = !empty($data['about_us']) ? (object) $data['about_us'] : null;
-
-        // Clean legacy agricultural placeholder meta title if still in DB
+        $aboutUs      = !empty($data['about_us']) ? (object) $data['about_us'] : null;
         $rawMetaTitle = trim((string) ($aboutUs->meta_title ?? ''));
-        $safeMetaTitle = ($rawMetaTitle !== '' && stripos($rawMetaTitle, 'Kisan') === false)
-            ? str_ireplace(['Kyra Pet Shop', 'Kyra'], ['Amaira Pet Shop', 'Amaira'], $rawMetaTitle)
+        $safeTitle    = ($rawMetaTitle !== '' && stripos($rawMetaTitle, 'Kisan') === false)
+            ? $this->cleanBrand($rawMetaTitle)
             : 'About Amaira Pet Shop | Trusted Pure Breed Puppy Care & Adoption';
 
         $rawMetaDesc = trim((string) ($aboutUs->meta_desc ?? ''));
-        $safeMetaDesc = $rawMetaDesc !== ''
-            ? str_ireplace(['Kyra Pet Shop', 'Kyra'], ['Amaira Pet Shop', 'Amaira'], $rawMetaDesc)
+        $safeDesc    = $rawMetaDesc !== ''
+            ? $this->cleanBrand($rawMetaDesc)
             : 'Discover Amaira Pet Shop — committed to ethical puppy care, original vet vaccination records, live video visits, and lifetime pet parent guidance.';
 
         return view('pages.about', [
@@ -102,17 +114,14 @@ class PageController extends Controller
             'testimonials'  => collect($data['testimonials'])->map(fn ($r) => (object) $r),
             'totalBreeds'   => (int) ($data['total_breeds'] ?? 0),
             'seo'           => [
-                'meta_title'    => $safeMetaTitle,
-                'meta_desc'     => $safeMetaDesc,
-                'meta_key'      => $aboutUs->meta_key ?? 'about Amaira Pet Shop, trusted pet shop Delhi NCR, pure breed puppies, vaccinated puppies, ethical dog shop',
+                'meta_title'    => $safeTitle,
+                'meta_desc'     => $safeDesc,
+                'meta_key'      => $this->cleanBrand($aboutUs->meta_key ?? '') ?: 'about Amaira Pet Shop, trusted pet shop Delhi NCR, pure breed puppies, vaccinated puppies',
                 'schema_markup' => $aboutUs->schema_markup ?? null,
             ],
         ]);
     }
 
-    /* ================================================================
-       3. HEALTH & VACCINATION PROMISE PAGE (/health-vaccination-promise)
-    ================================================================ */
     public function healthPromise()
     {
         $data = $this->rememberArray('amaira_health_promise_v1', function () {
@@ -130,14 +139,11 @@ class PageController extends Controller
             'seo'          => [
                 'meta_title' => 'Health & Vaccination Promise | Amaira Pet Shop',
                 'meta_desc'  => 'Learn how Amaira Pet Shop guarantees healthy, vet-checked, dewormed, and age-vaccinated pure breed puppies with original vaccination cards and lifetime care support.',
-                'meta_key'   => 'puppy vaccination schedule India, vet checked puppies, puppy health guarantee, Amaira Pet Shop health promise, dewormed puppies Delhi NCR',
+                'meta_key'   => 'puppy vaccination schedule India, vet checked puppies, puppy health guarantee, Amaira Pet Shop health promise',
             ],
         ]);
     }
 
-    /* ================================================================
-       4. HAPPY PET PARENTS PAGE (/happy-pet-parents)
-    ================================================================ */
     public function happyParents()
     {
         $data = $this->rememberArray('amaira_happy_parents_v1', function () {
@@ -162,21 +168,13 @@ class PageController extends Controller
         ]);
     }
 
-    /* ================================================================
-       5. DYNAMIC CUSTOM PAGE (/page/{slug})
-    ================================================================ */
     public function customPage(string $slug)
     {
         $pageData = null;
 
-        // 1. Check `custom_pages` table
         if (Schema::hasTable('custom_pages')) {
-            $q = DB::table('custom_pages')
-                ->where('slug_url', $slug)
-                ->where('status', 1);
-            if (Schema::hasColumn('custom_pages', 'deleted_at')) {
-                $q->whereNull('deleted_at');
-            }
+            $q = DB::table('custom_pages')->where('slug_url', $slug)->where('status', 1);
+            if (Schema::hasColumn('custom_pages', 'deleted_at')) $q->whereNull('deleted_at');
             $row = $q->first();
             if ($row) {
                 $pageData = (object) [
@@ -195,14 +193,9 @@ class PageController extends Controller
             }
         }
 
-        // 2. Fallback to `pages` table if not found in `custom_pages`
         if (!$pageData && Schema::hasTable('pages')) {
-            $q = DB::table('pages')
-                ->where('slug', $slug)
-                ->where('status', 1);
-            if (Schema::hasColumn('pages', 'deleted_at')) {
-                $q->whereNull('deleted_at');
-            }
+            $q = DB::table('pages')->where('slug', $slug)->where('status', 1);
+            if (Schema::hasColumn('pages', 'deleted_at')) $q->whereNull('deleted_at');
             $row = $q->first();
             if ($row) {
                 $pageData = (object) [
@@ -223,26 +216,19 @@ class PageController extends Controller
 
         abort_if(!$pageData, 404);
 
-        $featuredBreeds = collect($this->getFeaturedBreeds(4))->map(fn ($r) => (object) $r);
-
         return view('pages.custom-page', [
             'page'           => $pageData,
-            'featuredBreeds' => $featuredBreeds,
+            'featuredBreeds' => collect($this->getFeaturedBreeds(4))->map(fn ($r) => (object) $r),
             'seo'            => [
                 'meta_title'    => ($pageData->meta_title ?: $pageData->title) . ' | Amaira Pet Shop',
-                'meta_desc'     => $pageData->meta_desc ?: \Illuminate\Support\Str::limit(trim(strip_tags((string) $pageData->content)), 160),
+                'meta_desc'     => $pageData->meta_desc ?: Str::limit(trim(strip_tags((string) $pageData->content)), 160),
                 'meta_key'      => $pageData->meta_key,
                 'schema_markup' => $pageData->schema_markup,
-                'og_image'      => !empty($pageData->featured_image)
-                    ? MediaService::url($pageData->featured_image, 'pages')
-                    : null,
+                'og_image'      => !empty($pageData->featured_image) ? MediaService::url($pageData->featured_image, 'pages') : null,
             ],
         ]);
     }
 
-    /* ================================================================
-       6. CONTACT US PAGE (/contact)
-    ================================================================ */
     public function contact()
     {
         $data = $this->rememberArray('amaira_contact_page_v1', function () {
@@ -260,25 +246,391 @@ class PageController extends Controller
             'seo'          => [
                 'meta_title' => 'Contact Amaira Pet Shop | Book a Store Visit or Live Video Call',
                 'meta_desc'  => 'Get in touch with Amaira Pet Shop for puppy availability, live WhatsApp video calls, vaccination records, transparent pricing, and store visiting hours.',
-                'meta_key'   => 'contact Amaira Pet Shop, Amaira Pet Shop phone number, book puppy video call, pet shop visit Delhi NCR, puppy inquiry',
+                'meta_key'   => 'contact Amaira Pet Shop, Amaira Pet Shop phone number, book puppy video call, pet shop visit Delhi NCR',
             ],
         ]);
     }
 
     /* ================================================================
-       7. INQUIRY SUBMISSION (Works for Home, Contact, & Inner Pages)
+       3. GALLERY PAGE (/gallery)
+    ================================================================ */
+    public function gallery()
+    {
+        $data = $this->rememberArray('amaira_gallery_page_v1', function () {
+            return [
+                'puppy_photos'    => $this->getGalleryItems(40),
+                'happy_customers' => $this->getHappyCustomers(24),
+                'videos'          => $this->getVideos(8),
+                'total_breeds'    => $this->getTotalBreedsCount(),
+            ];
+        });
+
+        return view('pages.gallery', [
+            'puppyPhotos'    => collect($data['puppy_photos'])->map(fn ($r) => (object) $r),
+            'happyCustomers' => collect($data['happy_customers'])->map(fn ($r) => (object) $r),
+            'videos'         => collect($data['videos'])->map(fn ($r) => (object) $r),
+            'totalBreeds'    => (int) ($data['total_breeds'] ?? 0),
+            'seo'            => [
+                'meta_title' => 'Puppy Photo Gallery & Real Family Moments | Amaira Pet Shop',
+                'meta_desc'  => 'Explore real photos of our healthy pure breed puppies, smiling dog parent handovers, and adorable store moments at Amaira Pet Shop.',
+                'meta_key'   => 'Amaira Pet Shop gallery, puppy photos Delhi NCR, cute dog breeds photos, happy pet parents India',
+            ],
+        ]);
+    }
+
+    /* ================================================================
+       4. BLOG LISTING PAGE (/blog)
+    ================================================================ */
+    public function blog(Request $request)
+    {
+        $search = trim((string) $request->query('q', ''));
+
+        $blogs = collect();
+        if (Schema::hasTable('blogs')) {
+            $q = DB::table('blogs')->where('status', 1);
+            if (Schema::hasColumn('blogs', 'deleted_at')) $q->whereNull('deleted_at');
+
+            if ($search !== '') {
+                $q->where(function ($w) use ($search) {
+                    $w->where('title', 'like', "%{$search}%")
+                      ->orWhere('description', 'like', "%{$search}%")
+                      ->orWhere('meta_key', 'like', "%{$search}%");
+                });
+            }
+
+            if (Schema::hasColumn('blogs', 'published_at')) {
+                $q->orderByDesc('published_at');
+            }
+            $blogs = $q->orderByDesc('blog_id')->paginate(9)->withQueryString();
+        }
+
+        $popularBreeds = collect($this->getFeaturedBreeds(4))->map(fn ($r) => (object) $r);
+
+        return view('pages.blog', [
+            'blogs'         => $blogs,
+            'search'        => $search,
+            'popularBreeds' => $popularBreeds,
+            'seo'           => [
+                'meta_title' => $search !== ''
+                    ? "Blog Search: \"{$search}\" | Amaira Pet Shop"
+                    : 'Dog Care Tips, Diet Guides & Breed Blogs | Amaira Pet Shop',
+                'meta_desc'  => 'Read practical guides on dog breeds, puppy diet, potty training, Delhi summer care, and vaccination tips curated by Amaira Pet Shop.',
+                'meta_key'   => 'dog care blog India, puppy feeding tips, best dog breeds Delhi, potty training puppy, Amaira Pet Shop blog',
+                'robots'     => $search !== '' ? 'noindex, follow' : 'index, follow',
+            ],
+        ]);
+    }
+
+    /* ================================================================
+       5. SINGLE BLOG DETAIL PAGE (/blog/{slug})
+    ================================================================ */
+    public function blogDetail(string $slug)
+    {
+        $q = DB::table('blogs')->where('slug', $slug)->where('status', 1);
+        if (Schema::hasColumn('blogs', 'deleted_at')) $q->whereNull('deleted_at');
+        $blog = $q->firstOrFail();
+
+        // Increment view counter safely
+        try {
+            if (Schema::hasColumn('blogs', 'views_count')) {
+                DB::table('blogs')->where('blog_id', $blog->blog_id)->increment('views_count');
+            }
+        } catch (\Throwable $e) {}
+
+        // Related blogs (excluding current)
+        $relatedBlogs = collect();
+        try {
+            $rq = DB::table('blogs')->where('status', 1)->where('blog_id', '!=', $blog->blog_id);
+            if (Schema::hasColumn('blogs', 'deleted_at')) $rq->whereNull('deleted_at');
+            $relatedBlogs = $rq->orderByDesc('blog_id')->limit(3)->get();
+        } catch (\Throwable $e) {}
+
+        $popularBreeds = collect($this->getFeaturedBreeds(4))->map(fn ($r) => (object) $r);
+
+        $cleanTitle = $this->cleanBrand($blog->meta_title ?: $blog->title);
+        $cleanDesc  = $this->cleanBrand($blog->meta_desc ?: Str::limit(trim(strip_tags((string) $blog->description)), 160));
+        $cleanKey   = $this->cleanBrand($blog->meta_key ?? '');
+        $ogImage    = MediaService::url($blog->image ?? null, 'blogs');
+
+        return view('pages.blog-detail', [
+            'blog'          => $blog,
+            'relatedBlogs'  => $relatedBlogs,
+            'popularBreeds' => $popularBreeds,
+            'seo'           => [
+                'meta_title'    => $cleanTitle,
+                'meta_desc'     => $cleanDesc,
+                'meta_key'      => $cleanKey,
+                'schema_markup' => $this->cleanBrand($blog->schema_markup ?? ''),
+                'og_type'       => 'article',
+                'og_image'      => $ogImage,
+            ],
+        ]);
+    }
+
+    /* ================================================================
+       6. ALL BREEDS LISTING PAGE (/breeds)
+    ================================================================ */
+    public function breeds(Request $request)
+    {
+        $search   = trim((string) $request->query('q', ''));
+        $catSlug  = trim((string) $request->query('category', ''));
+        $sort     = trim((string) $request->query('sort', 'latest'));
+
+        $allCategories = collect($this->getAllActiveCategories())->map(fn ($r) => (object) $r);
+        $activeCategory = $catSlug !== ''
+            ? $allCategories->firstWhere('slug_url', $catSlug)
+            : null;
+
+        $breeds = collect();
+        if (Schema::hasTable('products')) {
+            $q = DB::table('products')
+                ->where('status', 1)
+                ->where(fn ($w) => $w->whereNull('is_disabled')->orWhere('is_disabled', 0));
+
+            if (Schema::hasColumn('products', 'deleted_at')) {
+                $q->whereNull('deleted_at');
+            }
+
+            if ($search !== '') {
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('pro_name', 'like', "%{$search}%")
+                          ->orWhere('brand_name', 'like', "%{$search}%")
+                          ->orWhere('temper', 'like', "%{$search}%")
+                          ->orWhere('size', 'like', "%{$search}%");
+                });
+            }
+
+            if ($activeCategory) {
+                $hasCatId = Schema::hasColumn('products', 'category_id');
+                $q->where(function ($w) use ($activeCategory, $hasCatId) {
+                    $w->where('pro_cate', $activeCategory->cate_id);
+                    if ($hasCatId) {
+                        $w->orWhere('category_id', $activeCategory->id);
+                    }
+                });
+            }
+
+            match ($sort) {
+                'name_asc'  => $q->orderBy('pro_name', 'asc'),
+                'name_desc' => $q->orderBy('pro_name', 'desc'),
+                default     => $q->orderByDesc('id'),
+            };
+
+            $breeds = $q->paginate(12)->withQueryString();
+        }
+
+        $totalBreeds = $this->getTotalBreedsCount();
+
+        return view('pages.breeds', [
+            'breeds'         => $breeds,
+            'categories'     => $allCategories,
+            'activeCategory' => $activeCategory,
+            'search'         => $search,
+            'sort'           => $sort,
+            'totalBreeds'    => $totalBreeds,
+            'seo'            => $search !== '' ? [
+                'meta_title' => "Search results for \"{$search}\" | Amaira Pet Shop",
+                'robots'     => 'noindex, follow',
+            ] : [
+                'meta_title' => $activeCategory
+                    ? ($activeCategory->categories . ' Puppies | Amaira Pet Shop')
+                    : 'Pure Breed Dog Puppies for Sale in Delhi NCR | Amaira Pet Shop',
+                'meta_desc'  => 'Explore vet-checked, vaccinated pure breed puppies at Amaira Pet Shop. Filter by toy, apartment, family, guard, and exotic breeds with transparent health records.',
+            ],
+        ]);
+    }
+
+    /* ================================================================
+       7. CATEGORY LISTING PAGE (/category/{slug})
+    ================================================================ */
+    public function category(string $slug)
+    {
+        $catQ = DB::table('categories')->where('slug_url', $slug)->where('status', 1);
+        if (Schema::hasColumn('categories', 'deleted_at')) $catQ->whereNull('deleted_at');
+        $category = $catQ->firstOrFail();
+
+        $prodQ = DB::table('products')
+            ->where('status', 1)
+            ->where(fn ($w) => $w->whereNull('is_disabled')->orWhere('is_disabled', 0));
+        if (Schema::hasColumn('products', 'deleted_at')) $prodQ->whereNull('deleted_at');
+
+        $hasCatId = Schema::hasColumn('products', 'category_id');
+        $prodQ->where(function ($w) use ($category, $hasCatId) {
+            $w->where('pro_cate', $category->cate_id);
+            if ($hasCatId) {
+                $w->orWhere('category_id', $category->id);
+            }
+        });
+
+        $breeds        = $prodQ->orderByDesc('id')->paginate(12);
+        $allCategories = collect($this->getAllActiveCategories())->map(fn ($r) => (object) $r);
+
+        return view('pages.category', [
+            'category'      => $category,
+            'breeds'        => $breeds,
+            'allCategories' => $allCategories,
+            'seo'           => [
+                'meta_title'    => $this->cleanBrand($category->meta_title ?: ($category->categories . ' Puppies | Amaira Pet Shop')),
+                'meta_desc'     => $this->cleanBrand($category->meta_desc ?: ('Explore healthy, vaccinated ' . $category->categories . ' puppies at Amaira Pet Shop with original vet records and live video preview.')),
+                'meta_key'      => $this->cleanBrand($category->meta_key ?? ''),
+                'schema_markup' => $category->schema_markup ?? null,
+            ],
+        ]);
+    }
+
+    /* ================================================================
+       8. SINGLE BREED DETAIL PAGE (/breed/{slug})
+    ================================================================ */
+    public function breedDetail(string $slug)
+    {
+        $q = DB::table('products')->where('slug_url', $slug)->where('status', 1);
+        if (Schema::hasColumn('products', 'deleted_at')) $q->whereNull('deleted_at');
+        $breed = $q->firstOrFail();
+
+        // Category badge lookup
+        $category = null;
+        if (Schema::hasTable('categories')) {
+            $category = DB::table('categories')
+                ->where(function ($w) use ($breed) {
+                    if (!empty($breed->category_id)) $w->where('id', $breed->category_id);
+                    if (!empty($breed->pro_cate))    $w->orWhere('cate_id', $breed->pro_cate);
+                })
+                ->first();
+        }
+
+        // Multi-angle gallery images from `product_images`
+        $galleryImages = collect();
+        if (Schema::hasTable('product_images')) {
+            $galleryImages = DB::table('product_images')
+                ->whereIn('product_id', array_filter([$breed->id, $breed->pro_id ?? null]))
+                ->orderBy('id', 'asc')
+                ->get(['id', 'image_path']);
+        }
+
+        // Breed videos from `product_videos`
+        $breedVideos = collect();
+        if (Schema::hasTable('product_videos')) {
+            $breedVideos = DB::table('product_videos')
+                ->whereIn('product_id', array_filter([$breed->id, $breed->pro_id ?? null]))
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get(['id', 'video_title', 'youtube_url', 'video_code']);
+        }
+
+        // Approved breed reviews from `product_reviews`
+        $reviews = collect();
+        if (Schema::hasTable('product_reviews')) {
+            $reviews = DB::table('product_reviews')
+                ->whereIn('product_id', array_filter([$breed->id, $breed->pro_id ?? null]))
+                ->where('status', 1)
+                ->orderByDesc('id')
+                ->get(['id', 'reviewer_name', 'rating', 'review_text', 'created_at']);
+        }
+
+        // Related breeds (same category first, then latest active breeds)
+        $relatedBreeds = collect();
+        if (Schema::hasTable('products')) {
+            $rq = DB::table('products')
+                ->where('status', 1)
+                ->where('id', '!=', $breed->id)
+                ->where(fn ($w) => $w->whereNull('is_disabled')->orWhere('is_disabled', 0));
+            if (Schema::hasColumn('products', 'deleted_at')) $rq->whereNull('deleted_at');
+
+            $sameCat = (clone $rq)
+                ->where(function ($w) use ($breed) {
+                    if (!empty($breed->category_id)) $w->where('category_id', $breed->category_id);
+                    if (!empty($breed->pro_cate))    $w->orWhere('pro_cate', $breed->pro_cate);
+                })
+                ->orderByDesc('id')
+                ->limit(4)
+                ->get();
+
+            if ($sameCat->count() < 4) {
+                $excludeIds = $sameCat->pluck('id')->push($breed->id)->all();
+                $more = (clone $rq)
+                    ->whereNotIn('id', $excludeIds)
+                    ->orderByDesc('id')
+                    ->limit(4 - $sameCat->count())
+                    ->get();
+                $relatedBreeds = $sameCat->merge($more);
+            } else {
+                $relatedBreeds = $sameCat;
+            }
+        }
+
+        $ogImage = MediaService::url($breed->pro_img ?? null, 'products');
+
+        return view('pages.breed-detail', [
+            'breed'         => $breed,
+            'category'      => $category,
+            'galleryImages' => $galleryImages,
+            'breedVideos'   => $breedVideos,
+            'reviews'       => $reviews,
+            'relatedBreeds' => $relatedBreeds,
+            'seo'           => [
+                'meta_title'    => $this->cleanBrand($breed->meta_title ?: ($breed->pro_name . ' | Amaira Pet Shop')),
+                'meta_desc'     => $this->cleanBrand($breed->meta_desc ?: Str::limit(trim(strip_tags((string) $breed->short_desc)), 160)),
+                'meta_key'      => $this->cleanBrand($breed->meta_key ?? ''),
+                'schema_markup' => $this->cleanBrand($breed->schema_markup ?? ''),
+                'og_type'       => 'product',
+                'og_image'      => $ogImage,
+            ],
+        ]);
+    }
+
+    /* ================================================================
+       9. STORE BREED REVIEW (POST /breed/{slug}/review -> `product_reviews`)
+    ================================================================ */
+    public function storeBreedReview(Request $request, string $slug)
+    {
+        $breed = DB::table('products')->where('slug_url', $slug)->where('status', 1)->firstOrFail();
+
+        $validated = $request->validate([
+            'reviewer_name'  => ['required', 'string', 'max:100'],
+            'reviewer_email' => ['nullable', 'email', 'max:150'],
+            'rating'         => ['required', 'integer', 'min:1', 'max:5'],
+            'review_text'    => ['required', 'string', 'min:8', 'max:1200'],
+        ], [
+            'reviewer_name.required' => 'Please enter your name.',
+            'review_text.required'   => 'Please write a short review about your experience.',
+        ]);
+
+        try {
+            if (Schema::hasTable('product_reviews')) {
+                DB::table('product_reviews')->insert([
+                    'product_id'     => $breed->id,
+                    'reviewer_name'  => trim($validated['reviewer_name']),
+                    'reviewer_email' => trim((string) ($validated['reviewer_email'] ?? '')),
+                    'rating'         => (int) $validated['rating'],
+                    'review_text'    => trim($validated['review_text']),
+                    'status'         => 0, // Pending admin approval for spam safety
+                    'created_at'     => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            return redirect(url('/breed/' . $slug) . '#breed-reviews')
+                ->withInput()
+                ->with('review_error', 'Could not submit your review right now. Please try again.');
+        }
+
+        return redirect(url('/breed/' . $slug) . '#breed-reviews')
+            ->with('review_success', 'Thank you, ' . trim($validated['reviewer_name']) . '! Your review has been submitted and will appear after quick verification.');
+    }
+
+    /* ================================================================
+       10. STORE INQUIRY (Home, Contact & Breed Detail Form)
     ================================================================ */
     public function storeInquiry(Request $request)
     {
         $validated = $request->validate([
-            'name'           => ['required', 'string', 'max:120'],
-            'phone'          => ['required', 'string', 'min:10', 'max:20'],
-            'email'          => ['nullable', 'email', 'max:150'],
-            'breed'          => ['nullable', 'string', 'max:150'],
-            'visit_type'     => ['nullable', 'string', 'max:80'],
-            'city'           => ['nullable', 'string', 'max:100'],
-            'message'        => ['nullable', 'string', 'max:1500'],
-            'redirect_anchor'=> ['nullable', 'string', 'max:60'],
+            'name'            => ['required', 'string', 'max:120'],
+            'phone'           => ['required', 'string', 'min:10', 'max:20'],
+            'email'           => ['nullable', 'email', 'max:150'],
+            'breed'           => ['nullable', 'string', 'max:150'],
+            'visit_type'      => ['nullable', 'string', 'max:80'],
+            'city'            => ['nullable', 'string', 'max:100'],
+            'message'         => ['nullable', 'string', 'max:1500'],
+            'redirect_anchor' => ['nullable', 'string', 'max:60'],
         ], [
             'name.required'  => 'Please enter your name.',
             'phone.required' => 'Please enter a valid 10-digit phone or WhatsApp number.',
@@ -289,21 +641,19 @@ class PageController extends Controller
         $visitType  = trim((string) ($validated['visit_type'] ?? ''));
         $city       = trim((string) ($validated['city'] ?? ''));
 
-        $subjectParts = array_filter([
+        $subject = implode(' | ', array_filter([
             $breedName !== '' ? "Breed: {$breedName}" : 'Puppy Inquiry',
             $visitType !== '' ? $visitType : null,
-        ]);
-        $subject = implode(' | ', $subjectParts);
+        ]));
 
         $fullMessage = trim((string) ($validated['message'] ?? ''));
         if ($city !== '') {
             $fullMessage = "City/Area: {$city}" . ($fullMessage !== '' ? "\n" . $fullMessage : '');
         }
 
-        $matchedProductId = null;
-        if ($breedName !== '' && Schema::hasTable('products')) {
-            $matchedProductId = DB::table('products')->where('pro_name', $breedName)->value('id');
-        }
+        $matchedProductId = ($breedName !== '' && Schema::hasTable('products'))
+            ? DB::table('products')->where('pro_name', $breedName)->value('id')
+            : null;
 
         $anchor = preg_replace('/[^a-zA-Z0-9\-_]/', '', (string) ($validated['redirect_anchor'] ?? 'inquiry-section'));
         $target = strtok(url()->previous(), '#') . '#' . ($anchor ?: 'inquiry-section');
@@ -328,26 +678,23 @@ class PageController extends Controller
                 DB::table('inquiries')->insert($payload);
             }
         } catch (\Throwable $e) {
-            return redirect($target)
-                ->withInput()
-                ->with('inquiry_error', 'Could not submit inquiry right now. Please call or WhatsApp us directly.');
+            return redirect($target)->withInput()->with('inquiry_error', 'Could not submit inquiry right now. Please call or WhatsApp us directly.');
         }
 
-        return redirect($target)
-            ->with('inquiry_success', 'Thank you, ' . trim($validated['name']) . '! Our Amaira Pet Shop specialist will contact you shortly with live puppy photos & vaccination details.');
+        return redirect($target)->with('inquiry_success', 'Thank you, ' . trim($validated['name']) . '! Our Amaira Pet Shop specialist will contact you shortly with live puppy photos & vaccination details.');
     }
 
     /* ================================================================
-       8. DEBUG-ONLY DB & MEDIA HEALTH CHECK (/db-check)
+       11. DEBUG-ONLY DB & MEDIA HEALTH CHECK (/db-check)
     ================================================================ */
     public function dbCheck()
     {
         abort_unless(config('app.debug'), 404);
 
         $sampleBanner   = $this->getActiveBanners()[0] ?? null;
-        $sampleProduct  = $this->getFeaturedBreeds()[0] ?? null;
-        $sampleGallery  = $this->getGalleryItems()[0] ?? null;
-        $sampleBlog     = $this->getLatestBlogs()[0] ?? null;
+        $sampleProduct  = $this->getFeaturedBreeds(1)[0] ?? null;
+        $sampleGallery  = $this->getGalleryItems(1)[0] ?? null;
+        $sampleBlog     = $this->getLatestBlogs(1)[0] ?? null;
         $headerLogoPath = Schema::hasTable('site_settings')
             ? DB::table('site_settings')->where('setting_key', 'header_logo')->value('setting_value')
             : null;
@@ -358,13 +705,12 @@ class PageController extends Controller
             'counts' => [
                 'active_banners'      => count($this->getActiveBanners()),
                 'happy_customers'     => count($this->getHappyCustomers(24)),
-                'filter_categories'   => count($this->getFilterCategories()),
+                'all_categories'      => count($this->getAllActiveCategories()),
                 'active_products'     => $this->getTotalBreedsCount(),
                 'active_testimonials' => count($this->getTestimonials(20)),
                 'active_videos'       => count($this->getVideos(20)),
-                'active_certificates' => count($this->getCertificates()),
-                'active_gallery'      => count($this->getGalleryItems()),
-                'active_blogs'        => count($this->getLatestBlogs()),
+                'active_gallery'      => count($this->getGalleryItems(40)),
+                'active_blogs'        => count($this->getLatestBlogs(20)),
                 'active_faqs'         => count($this->getFaqs()),
             ],
             'image_checks' => [
@@ -400,103 +746,6 @@ class PageController extends Controller
     }
 
     /* ================================================================
-       9. BREEDS / CATEGORY / BLOG CONTROLLERS (Existing)
-    ================================================================ */
-    public function breeds(Request $request)
-    {
-        $query = trim((string) $request->query('q', ''));
-
-        $breeds = Schema::hasTable('products')
-            ? DB::table('products')
-                ->where('status', 1)
-                ->when(Schema::hasColumn('products', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
-                ->when($query !== '', function ($q) use ($query) {
-                    $q->where(function ($inner) use ($query) {
-                        $inner->where('pro_name', 'like', "%{$query}%")
-                              ->orWhere('brand_name', 'like', "%{$query}%")
-                              ->orWhere('temper', 'like', "%{$query}%");
-                    });
-                })
-                ->orderByDesc('id')
-                ->paginate(12)
-            : collect();
-
-        return view('pages.breeds', [
-            'breeds' => $breeds,
-            'search' => $query,
-            'seo'    => $query !== '' ? [
-                'meta_title' => "Search results for \"{$query}\" | Amaira Pet Shop",
-                'robots'     => 'noindex, follow',
-            ] : [],
-        ]);
-    }
-
-    public function breedDetail(string $slug)
-    {
-        $q = DB::table('products')->where('slug_url', $slug)->where('status', 1);
-        if (Schema::hasColumn('products', 'deleted_at')) $q->whereNull('deleted_at');
-        $breed = $q->firstOrFail();
-
-        return view('pages.breed-detail', [
-            'breed' => $breed,
-            'seo'   => [
-                'meta_title'    => $breed->meta_title ?: ($breed->pro_name . ' | Amaira Pet Shop'),
-                'meta_desc'     => $breed->meta_desc ?: strip_tags((string) $breed->short_desc),
-                'meta_key'      => $breed->meta_key,
-                'schema_markup' => $breed->schema_markup,
-                'og_type'       => 'product',
-                'og_image'      => MediaService::url($breed->pro_img ?? null, 'products'),
-            ],
-        ]);
-    }
-
-    public function category(string $slug)
-    {
-        $catQ = DB::table('categories')->where('slug_url', $slug)->where('status', 1);
-        if (Schema::hasColumn('categories', 'deleted_at')) $catQ->whereNull('deleted_at');
-        $category = $catQ->firstOrFail();
-
-        $prodQ = DB::table('products')->where('status', 1);
-        if (Schema::hasColumn('products', 'deleted_at')) $prodQ->whereNull('deleted_at');
-
-        $hasCatId = Schema::hasColumn('products', 'category_id');
-        $prodQ->where(function ($w) use ($category, $hasCatId) {
-            $w->where('pro_cate', $category->cate_id);
-            if ($hasCatId) $w->orWhere('category_id', $category->id);
-        });
-
-        return view('pages.category', [
-            'category' => $category,
-            'breeds'   => $prodQ->get(),
-            'seo'      => [
-                'meta_title'    => $category->meta_title ?: ($category->categories . ' | Amaira Pet Shop'),
-                'meta_desc'     => $category->meta_desc,
-                'meta_key'      => $category->meta_key,
-                'schema_markup' => $category->schema_markup,
-            ],
-        ]);
-    }
-
-    public function blogDetail(string $slug)
-    {
-        $q = DB::table('blogs')->where('slug', $slug)->where('status', 1);
-        if (Schema::hasColumn('blogs', 'deleted_at')) $q->whereNull('deleted_at');
-        $blog = $q->firstOrFail();
-
-        return view('pages.blog-detail', [
-            'blog' => $blog,
-            'seo'  => [
-                'meta_title'    => $blog->meta_title ?: ($blog->title . ' | Amaira Pet Shop'),
-                'meta_desc'     => $blog->meta_desc,
-                'meta_key'      => $blog->meta_key,
-                'schema_markup' => $blog->schema_markup,
-                'og_type'       => 'article',
-                'og_image'      => MediaService::url($blog->image ?? null, 'blogs'),
-            ],
-        ]);
-    }
-
-    /* ================================================================
        INTERNAL DATA FETCHERS (Plain Arrays Only — 100% Cache-Safe)
     ================================================================ */
 
@@ -520,7 +769,6 @@ class PageController extends Controller
             foreach (['mobile_banner_path', 'subtitle', 'button_text'] as $opt) {
                 if (Schema::hasColumn('banners', $opt)) $cols[] = $opt;
             }
-
             return $q->orderBy('display_order', 'asc')->orderByDesc('id')->limit(6)->get($cols)->map(fn ($r) => (array) $r)->all();
         } catch (\Throwable $e) {
             return [];
@@ -591,6 +839,21 @@ class PageController extends Controller
 
             return $base->orderBy('display_order', 'asc')->orderBy('id', 'asc')->limit(8)
                 ->get(['id', 'cate_id', 'categories', 'slug_url'])->map(fn ($r) => (array) $r)->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    protected function getAllActiveCategories(): array
+    {
+        try {
+            if (!Schema::hasTable('categories')) return [];
+            $q = DB::table('categories')->where('status', 1);
+            if (Schema::hasColumn('categories', 'deleted_at'))    $q->whereNull('deleted_at');
+            if (Schema::hasColumn('categories', 'display_order')) $q->orderBy('display_order', 'asc');
+            return $q->orderBy('id', 'asc')
+                ->get(['id', 'cate_id', 'categories', 'slug_url', 'image'])
+                ->map(fn ($r) => (array) $r)->all();
         } catch (\Throwable $e) {
             return [];
         }
@@ -686,13 +949,8 @@ class PageController extends Controller
     {
         try {
             if (!Schema::hasTable('certificates')) return [];
-            return DB::table('certificates')
-                ->where('status', 1)
-                ->orderByDesc('cert_id')
-                ->limit(8)
-                ->get(['cert_id as id', 'title', 'image'])
-                ->map(fn ($r) => (array) $r)
-                ->all();
+            return DB::table('certificates')->where('status', 1)->orderByDesc('cert_id')->limit(8)
+                ->get(['cert_id as id', 'title', 'image'])->map(fn ($r) => (array) $r)->all();
         } catch (\Throwable $e) {
             return [];
         }
@@ -715,33 +973,29 @@ class PageController extends Controller
     {
         try {
             if (!Schema::hasTable('videos')) return [];
-            return DB::table('videos')
-                ->where('status', 1)
-                ->orderByDesc('video_id')
-                ->limit($limit)
+            return DB::table('videos')->where('status', 1)->orderByDesc('video_id')->limit($limit)
                 ->get(['video_id as id', 'title', 'youtube_url', 'video_code', 'section_type'])
-                ->map(fn ($r) => (array) $r)
-                ->all();
+                ->map(fn ($r) => (array) $r)->all();
         } catch (\Throwable $e) {
             return [];
         }
     }
 
-    protected function getGalleryItems(): array
+    protected function getGalleryItems(int $limit = 8): array
     {
         $items = [];
         try {
             if (Schema::hasTable('gallery_items')) {
                 $rows = DB::table('gallery_items')
                     ->where('status', 1)->whereNull('deleted_at')->whereIn('album', ['gallery', 'general'])
-                    ->orderBy('display_order', 'asc')->orderByDesc('id')->limit(8)
+                    ->orderBy('display_order', 'asc')->orderByDesc('id')->limit($limit)
                     ->get(['id', 'image_path', 'title', 'alt_text'])->map(fn ($r) => (array) $r)->all();
                 $items = array_merge($items, $rows);
             }
         } catch (\Throwable $e) {}
 
         try {
-            if (Schema::hasTable('gallery') && count($items) < 8) {
+            if (Schema::hasTable('gallery') && count($items) < $limit) {
                 $q = DB::table('gallery');
                 if (Schema::hasColumn('gallery', 'status'))        $q->where('status', 1);
                 if (Schema::hasColumn('gallery', 'deleted_at'))    $q->whereNull('deleted_at');
@@ -752,7 +1006,7 @@ class PageController extends Controller
                 if (Schema::hasColumn('gallery', 'title'))    $cols[] = 'title';
                 if (Schema::hasColumn('gallery', 'alt_text')) $cols[] = 'alt_text';
 
-                $rows = $q->orderByDesc('ID')->limit(8 - count($items))->get($cols)->map(fn ($r) => (array) $r)->all();
+                $rows = $q->orderByDesc('ID')->limit($limit - count($items))->get($cols)->map(fn ($r) => (array) $r)->all();
                 $items = array_merge($items, $rows);
             }
         } catch (\Throwable $e) {}
@@ -760,7 +1014,7 @@ class PageController extends Controller
         return $items;
     }
 
-    protected function getLatestBlogs(): array
+    protected function getLatestBlogs(int $limit = 3): array
     {
         try {
             if (!Schema::hasTable('blogs')) return [];
@@ -772,7 +1026,7 @@ class PageController extends Controller
             if (Schema::hasColumn('blogs', 'published_at')) $cols[] = 'published_at';
             if (Schema::hasColumn('blogs', 'published_at')) $q->orderByDesc('published_at');
 
-            return $q->orderByDesc('blog_id')->limit(3)->get($cols)->map(fn ($r) => (array) $r)->all();
+            return $q->orderByDesc('blog_id')->limit($limit)->get($cols)->map(fn ($r) => (array) $r)->all();
         } catch (\Throwable $e) {
             return [];
         }
