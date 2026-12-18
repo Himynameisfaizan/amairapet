@@ -1,15 +1,13 @@
 <?php
 
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
-// Route::get('/', function () {
-//     return view('welcome');
-// });
-
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::post('/inquiry', [PageController::class, 'storeInquiry'])->name('inquiry.store');
+
+// Debug-only DB & Image Path Checker (returns 404 automatically when APP_DEBUG=false)
+Route::get('/db-check', [PageController::class, 'dbCheck'])->name('db.check');
 
 Route::get('/about-us', [PageController::class, 'about'])->name('about');
 Route::get('/breeds', [PageController::class, 'breeds'])->name('breeds.index');

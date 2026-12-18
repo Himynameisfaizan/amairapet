@@ -1,6 +1,9 @@
 @php
+    use App\Services\MediaService;
+
     $galleryHref = \Illuminate\Support\Facades\Route::has('gallery') ? route('gallery') : url('/gallery');
-    $instaHref = !empty($siteContact->instagram) ? $siteContact->instagram : '#';
+    $instaHref   = !empty($siteContact->instagram) ? $siteContact->instagram : '#';
+    $siteName    = $siteSettings['site_name'] ?? 'Amaira Pet Shop';
 
     $galleryFallbacks = [
         'https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=900&q=85',
@@ -15,11 +18,13 @@
     $photos = [];
     if (isset($galleryItems) && $galleryItems->isNotEmpty()) {
         foreach ($galleryItems->take(7)->values() as $idx => $g) {
-            $raw = ltrim((string) ($g->image_path ?? ''), '/');
+            $fb = $galleryFallbacks[$idx % count($galleryFallbacks)];
             $photos[] = [
-                'src'      => $raw !== '' ? (str_starts_with($raw, 'http') ? $raw : asset($raw)) : $galleryFallbacks[$idx % count($galleryFallbacks)],
-                'fallback' => $galleryFallbacks[$idx % count($galleryFallbacks)],
-                'alt'      => 'Adorable puppy moment at Amaira Pet Shop #' . ($idx + 1),
+                'src'      => MediaService::url($g->image_path ?? null, 'gallery', $fb),
+                'fallback' => $fb,
+                'alt'      => !empty($g->alt_text)
+                    ? $g->alt_text
+                    : (!empty($g->title) ? $g->title : ('Adorable puppy moment at ' . $siteName . ' #' . ($idx + 1))),
             ];
         }
     } else {
@@ -27,7 +32,7 @@
             $photos[] = [
                 'src'      => $url,
                 'fallback' => $url,
-                'alt'      => 'Adorable puppy moment at Amaira Pet Shop #' . ($idx + 1),
+                'alt'      => 'Adorable puppy moment at ' . $siteName . ' #' . ($idx + 1),
             ];
         }
     }
@@ -36,14 +41,13 @@
 <section id="puppy-gallery" class="relative py-20 lg:py-28 bg-[#FFF8F3] border-y border-[#F2E2D6] overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        {{-- Header --}}
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 amaira-reveal">
             <div>
                 <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#F2E2D6] text-xs font-extrabold uppercase tracking-wider text-[#A84B36]">
                     Puppy Gallery
                 </span>
                 <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold text-[#4A231E] leading-tight">
-                    Precious Moments at <span class="text-[#F27B29]">Amaira Pet Shop</span>
+                    Precious Moments at <span class="text-[#F27B29]">{{ $siteName }}</span>
                 </h2>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
@@ -61,7 +65,6 @@
             </div>
         </div>
 
-        {{-- Asymmetric Bento Photo Grid --}}
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5 amaira-reveal">
             @foreach($photos as $idx => $photo)
                 @php
@@ -92,7 +95,6 @@
     </div>
 </section>
 
-{{-- Fullscreen Lightbox Modal --}}
 <div id="amairaLightbox"
      class="fixed inset-0 z-[90] hidden bg-[#1F0E0C]/92 backdrop-blur-md items-center justify-center p-4">
     <button type="button" id="lbCloseBtn" aria-label="Close Lightbox"
@@ -126,14 +128,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!triggers.length || !modal || !lbImg) return;
 
-    const sources = Array.from(triggers).map(btn => btn.querySelector('img').currentSrc || btn.querySelector('img').src);
     let idx = 0;
 
     function openLb(i) {
-        idx = (i + sources.length) % sources.length;
-        // Read live rendered src (uses fallback automatically if local file failed)
+        idx = (i + triggers.length) % triggers.length;
         const liveImg = triggers[idx].querySelector('img');
-        lbImg.src = liveImg ? (liveImg.currentSrc || liveImg.src) : sources[idx];
+        if (liveImg) lbImg.src = liveImg.currentSrc || liveImg.src;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         document.body.style.overflow = 'hidden';

@@ -1,6 +1,9 @@
 @php
+    use App\Services\MediaService;
+
     $blogIndexHref = \Illuminate\Support\Facades\Route::has('blog.index') ? route('blog.index') : url('/blog');
-    $cleanBrand    = fn (?string $text) => $text ? str_ireplace(['Kyra Pet Shop', 'Kyra'], ['Amaira Pet Shop', 'Amaira'], $text) : '';
+    $siteName      = $siteSettings['site_name'] ?? 'Amaira Pet Shop';
+    $cleanBrand    = fn (?string $text) => $text ? str_ireplace(['Kyra Pet Shop', 'Kyra'], [$siteName, 'Amaira'], $text) : '';
 
     $blogFallbacks = [
         'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?auto=format&fit=crop&w=900&q=85',
@@ -11,26 +14,23 @@
     $articles = [];
     if (isset($latestBlogs) && $latestBlogs->isNotEmpty()) {
         foreach ($latestBlogs->take(3)->values() as $idx => $b) {
-            $rawImg = ltrim((string) ($b->image ?? ''), '/');
-            $imgUrl = $rawImg !== ''
-                ? (str_starts_with($rawImg, 'http')
-                    ? $rawImg
-                    : (str_starts_with($rawImg, 'uploads/') ? asset($rawImg) : asset('uploads/blogs/' . $rawImg)))
-                : $blogFallbacks[$idx % count($blogFallbacks)];
+            $fb = $blogFallbacks[$idx % count($blogFallbacks)];
 
-            $plainDesc = trim(preg_replace('/\s+/', ' ', strip_tags($cleanBrand($b->description ?? ''))));
-            $wordCount = max(120, str_word_count($plainDesc));
-            $readMins  = max(2, (int) ceil($wordCount / 180));
+            $rawExcerpt = !empty($b->excerpt) ? $b->excerpt : ($b->description ?? '');
+            $plainDesc  = trim(preg_replace('/\s+/', ' ', strip_tags($cleanBrand($rawExcerpt))));
+            $fullWords  = max(120, str_word_count(strip_tags((string) ($b->description ?? ''))));
+            $readMins   = max(2, (int) ceil($fullWords / 180));
+            $pubDate    = !empty($b->published_at) ? $b->published_at : ($b->created_at ?? null);
 
             $articles[] = [
                 'title'    => $cleanBrand($b->title ?? 'Puppy Care Guide'),
                 'slug'     => $b->slug ?? '',
                 'excerpt'  => \Illuminate\Support\Str::limit($plainDesc, 155),
-                'date'     => !empty($b->created_at) ? date('M d, Y', strtotime($b->created_at)) : date('M d, Y'),
+                'date'     => $pubDate ? date('M d, Y', strtotime($pubDate)) : date('M d, Y'),
                 'readTime' => $readMins . ' min read',
                 'tag'      => $idx === 0 ? 'Featured Guide' : ($idx === 1 ? 'Nutrition' : 'Training'),
-                'image'    => $imgUrl,
-                'fallback' => $blogFallbacks[$idx % count($blogFallbacks)],
+                'image'    => MediaService::url($b->image ?? null, 'blogs', $fb),
+                'fallback' => $fb,
             ];
         }
     } else {
@@ -72,7 +72,6 @@
 <section id="pet-care-blog" class="relative py-20 lg:py-28 bg-[#FFFDFB] overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        {{-- Header --}}
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-12 amaira-reveal">
             <div>
                 <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FFF0E4] text-[#A84B36] text-xs font-extrabold uppercase tracking-wider">
@@ -89,13 +88,10 @@
             </a>
         </div>
 
-        {{-- Editorial Spotlight + 2 Stacked Companion Cards --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 amaira-reveal">
-
-            {{-- Featured Lead Article --}}
             @if(!empty($articles[0]))
                 @php
-                    $lead = $articles[0];
+                    $lead    = $articles[0];
                     $leadUrl = $lead['slug'] !== '' ? url('/blog/' . $lead['slug']) : $blogIndexHref;
                 @endphp
                 <article class="lg:col-span-7 group bg-white rounded-[2rem] border border-[#F2E2D6] hover:border-[#F27B29]/70 overflow-hidden shadow-[0_14px_38px_rgba(74,35,30,0.06)] hover:shadow-[0_22px_50px_rgba(74,35,30,0.12)] transition-all duration-300 flex flex-col">
@@ -133,7 +129,6 @@
                 </article>
             @endif
 
-            {{-- Right Column: 2 Horizontal Editorial Cards --}}
             <div class="lg:col-span-5 flex flex-col gap-6">
                 @foreach(array_slice($articles, 1, 2) as $sub)
                     @php $subUrl = $sub['slug'] !== '' ? url('/blog/' . $sub['slug']) : $blogIndexHref; @endphp
@@ -168,7 +163,6 @@
                     </article>
                 @endforeach
             </div>
-
         </div>
     </div>
 </section>
