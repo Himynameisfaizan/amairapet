@@ -3,17 +3,26 @@
 use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
+// Home & Inquiry
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::post('/inquiry', [PageController::class, 'storeInquiry'])->name('inquiry.store');
 
-// Debug-only DB & Image Path Checker (returns 404 automatically when APP_DEBUG=false)
-Route::get('/db-check', [PageController::class, 'dbCheck'])->name('db.check');
-
+// About Us + All About Dropdown Pages
 Route::get('/about-us', [PageController::class, 'about'])->name('about');
+Route::get('/health-vaccination-promise', [PageController::class, 'healthPromise'])->name('health.promise');
+Route::get('/happy-pet-parents', [PageController::class, 'happyParents'])->name('happy.parents');
+Route::get('/page/{slug}', [PageController::class, 'customPage'])->name('custom.page');
+
+// Contact Us
+Route::get('/contact', [PageController::class, 'contact'])->name('contact');
+
+// Breeds, Categories, Gallery & Blog
 Route::get('/breeds', [PageController::class, 'breeds'])->name('breeds.index');
 Route::get('/breed/{slug}', [PageController::class, 'breedDetail'])->name('breeds.show');
 Route::get('/category/{slug}', [PageController::class, 'category'])->name('categories.show');
 Route::get('/gallery', fn () => view('pages.home'))->name('gallery');
 Route::get('/blog', fn () => view('pages.home'))->name('blog.index');
 Route::get('/blog/{slug}', [PageController::class, 'blogDetail'])->name('blog.show');
-Route::get('/contact', fn () => view('pages.home'))->name('contact');
+
+// Debug-only DB & Media Check (returns 404 when APP_DEBUG=false)
+Route::get('/db-check', [PageController::class, 'dbCheck'])->name('db.check');
