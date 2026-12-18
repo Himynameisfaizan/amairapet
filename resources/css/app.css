@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 @theme {
-    /* Amaira Pet Shop Brand Palette (Extracted from Logo) */
     --color-brand-orange: #F27B29;
     --color-brand-terracotta: #A84B36;
     --color-brand-espresso: #4A231E;
@@ -9,7 +8,6 @@
     --color-brand-cream: #FFF8F3;
     --color-brand-border: #F2E2D6;
 
-    /* Typography */
     --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
     --font-heading: "Outfit", ui-sans-serif, system-ui, sans-serif;
 }
@@ -19,63 +17,98 @@
         overflow-x: hidden;
         max-width: 100%;
     }
-
     h1, h2, h3, h4 {
         font-family: var(--font-heading);
     }
 }
 
-/* =========================================================
-   AMAIRA SMOOTH ANIMATIONS (Zero-Bloat Native CSS)
-========================================================= */
-
-/* Scroll-reveal fade & lift */
+/* Smooth Scroll Reveal */
 .amaira-reveal {
     opacity: 0;
-    transform: translateY(26px);
-    transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-                transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(24px);
+    transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     will-change: opacity, transform;
 }
-
 .amaira-reveal.is-visible {
     opacity: 1;
     transform: translateY(0);
 }
 
-/* Subtle floating stamp animation */
+/* Subtle Float Animation */
 @keyframes amairaFloat {
     0%, 100% { transform: translateY(0px); }
     50%      { transform: translateY(-6px); }
 }
-
 .amaira-float-slow {
     animation: amairaFloat 4.2s ease-in-out infinite;
 }
 
-/* Seamless Polaroid Happy Families Ribbon */
+/* Polaroid Happy Families Marquee */
 @keyframes amairaPolaroidScroll {
     0%   { transform: translateX(0); }
     100% { transform: translateX(-50%); }
 }
-
 .amaira-polaroid-track {
     animation: amairaPolaroidScroll 34s linear infinite;
 }
-
 .amaira-polaroid-track:hover {
     animation-play-state: paused;
 }
 
-/* Respect accessibility reduced-motion preference */
+/* Rich HTML Content Styling (CKEditor About & Custom Pages) */
+.amaira-richtext h1,
+.amaira-richtext h2 {
+    color: #4A231E;
+    font-weight: 800;
+    font-size: 1.5rem;
+    line-height: 1.3;
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+}
+.amaira-richtext h3 {
+    color: #A84B36;
+    font-weight: 700;
+    font-size: 1.15rem;
+    margin-top: 1.35rem;
+    margin-bottom: 0.5rem;
+}
+.amaira-richtext ul {
+    list-style-type: disc;
+    padding-left: 1.35rem;
+    space-y: 0.4rem;
+}
+.amaira-richtext ol {
+    list-style-type: decimal;
+    padding-left: 1.35rem;
+}
+.amaira-richtext a {
+    color: #F27B29;
+    font-weight: 700;
+    text-decoration: underline;
+}
+.amaira-richtext table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.25rem 0;
+    border: 1px solid #F2E2D6;
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+.amaira-richtext th,
+.amaira-richtext td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #F2E2D6;
+    text-align: left;
+}
+.amaira-richtext tr:first-child td,
+.amaira-richtext th {
+    background-color: #FFF8F3;
+    color: #4A231E;
+    font-weight: 700;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .amaira-reveal {
-        opacity: 1;
-        transform: none;
-        transition: none;
-    }
-    .amaira-float-slow,
-    .amaira-polaroid-track {
-        animation: none;
-    }
+    .amaira-reveal { opacity: 1; transform: none; transition: none; }
+    .amaira-float-slow, .amaira-polaroid-track { animation: none; }
 }
