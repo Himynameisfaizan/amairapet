@@ -8,24 +8,19 @@ use Illuminate\Support\Str;
 
 class SecureUploadService
 {
-    /**
-     * Safely validates, re-encodes (strips EXIF & embedded payloads), and stores an image.
-     */
     public function uploadImage(UploadedFile $file, string $folder = 'uploads/general', int $maxWidth = 1920): string
     {
-        $allowedMimes = config('cms.security.allowed_image_mimes', ['jpg', 'jpeg', 'png', 'webp']);
-        $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
+        $allowedMimes = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'jfif', 'gif', 'ico'];
+        $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
 
         if (! in_array($extension, $allowedMimes, true)) {
-            throw new \InvalidArgumentException('Unsupported image format.');
+            throw new \InvalidArgumentException('Unsupported image format: ' . $extension);
         }
 
         $folder = trim($folder, '/');
-        $safeFilename = Str::uuid()->toString() . '.webp';
-        $relativePath = $folder . '/' . $safeFilename;
 
-        // Re-encode via Intervention Image v3 if available (destroys hidden PHP shells in EXIF)
-        if (class_exists(\Intervention\Image\ImageManager::class)) {
+        // Re-encode via Intervention Image v3 if available (strips EXIF / hidden payloads)
+        if ($extension !== 'ico' && class_exists(\Intervention\Image\ImageManager::class)) {
             try {
                 $manager = \Intervention\Image\ImageManager::gd();
                 $image = $manager->read($file->getRealPath());
@@ -34,18 +29,18 @@ class SecureUploadService
                     $image->scaleDown(width: $maxWidth);
                 }
 
-                $encoded = $image->toWebp(quality: 84);
-                Storage::disk('public')->put($relativePath, (string) $encoded);
+                $relativePath = $folder . '/' . Str::uuid()->toString() . '.webp';
+                Storage::disk('public')->put($relativePath, (string) $image->toWebp(quality: 84));
 
                 return $relativePath;
             } catch (\Throwable $e) {
-                // Fallback if WebP encoding isn't enabled in GD
-                $fallbackName = Str::uuid()->toString() . '.' . $extension;
-                return $file->storeAs($folder, $fallbackName, 'public');
+                // Fallback to direct safe storage if GD doesn't support WebP/AVIF
             }
         }
 
-        $fallbackName = Str::uuid()->toString() . '.' . $extension;
+        $safeExt = $extension === 'jfif' ? 'jpg' : $extension;
+        $fallbackName = Str::uuid()->toString() . '.' . $safeExt;
+
         return $file->storeAs($folder, $fallbackName, 'public');
     }
 
@@ -55,7 +50,7 @@ class SecureUploadService
             return;
         }
 
-        $cleanPath = ltrim($relativePath, '/');
+        $cleanPath = ltrim(str_replace('\\', '/', $relativePath), '/');
         if (Storage::disk('public')->exists($cleanPath)) {
             Storage::disk('public')->delete($cleanPath);
         }

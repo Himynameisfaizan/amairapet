@@ -11,6 +11,8 @@ use App\Services\HtmlSanitizerService;
 use App\Services\SecureUploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -66,7 +68,9 @@ class ProductController extends Controller
 
         AdminAuditLog::record('product_created', null, Product::class, $product->id);
 
-        return redirect()->route('admin.products.index')->with('success', config('cms.labels.catalog_singular', 'Product') . ' successfully add ho gaya.');
+        return redirect()
+            ->route('admin.products.edit', $product)
+            ->with('success', config('cms.labels.catalog_singular', 'Product') . ' successfully add ho gaya.');
     }
 
     public function edit(Product $product): View
@@ -87,11 +91,16 @@ class ProductController extends Controller
         }
 
         $product->update($data);
-        $this->storeGalleryImages($request, $product, $uploader);
+        $uploadedGallery = $this->storeGalleryImages($request, $product, $uploader);
 
-        AdminAuditLog::record('product_updated', null, Product::class, $product->id);
+        AdminAuditLog::record('product_updated', null, Product::class, $product->id, null, [
+            'featured_updated' => $request->hasFile('pro_img'),
+            'gallery_added' => $uploadedGallery,
+        ]);
 
-        return redirect()->route('admin.products.index')->with('success', config('cms.labels.catalog_singular', 'Product') . ' update ho gaya.');
+        return redirect()
+            ->route('admin.products.edit', $product)
+            ->with('success', config('cms.labels.catalog_singular', 'Product') . ' successfully update ho gaya.');
     }
 
     public function destroy(Product $product, SecureUploadService $uploader): RedirectResponse
@@ -119,9 +128,6 @@ class ProductController extends Controller
 
     private function validateProduct(Request $request, ?int $ignoreId, HtmlSanitizerService $sanitizer): array
     {
-        $mimes = implode(',', config('cms.security.allowed_image_mimes', ['jpg', 'jpeg', 'png', 'webp']));
-        $maxKb = (int) config('cms.security.max_image_kb', 3072);
-
         $slug = Str::slug((string) ($request->input('slug_url') ?: $request->input('pro_name')));
         $request->merge(['slug_url' => $slug]);
 
@@ -144,22 +150,18 @@ class ProductController extends Controller
             'status' => ['nullable', 'boolean'],
             'new_arrival' => ['nullable', 'boolean'],
             'trending' => ['nullable', 'boolean'],
-            'pro_img' => ['nullable', 'image', "mimes:{$mimes}", "max:{$maxKb}"],
-            'gallery_images' => ['nullable', 'array', 'max:10'],
-            'gallery_images.*' => ['image', "mimes:{$mimes}", "max:{$maxKb}"],
+            'pro_img' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,avif,jfif', 'max:5120'],
+            'gallery_images' => ['nullable', 'array', 'max:15'],
+            'gallery_images.*' => ['file', 'mimes:jpg,jpeg,png,webp,avif,jfif', 'max:5120'],
             'attrs' => ['nullable', 'array'],
             'meta_title' => ['nullable', 'string', 'max:255'],
-            'meta_desc' => ['nullable', 'string', 'max:500'],
-            'meta_key' => ['nullable', 'string', 'max:1000'],
-            'schema_markup' => ['nullable', 'json'],
-        ], [
-            'schema_markup.json' => 'Schema markup valid JSON hona chahiye.',
+            'meta_desc' => ['nullable', 'string', 'max:2000'],
+            'meta_key' => ['nullable', 'string', 'max:2000'],
+            'schema_markup' => ['nullable', 'string', 'max:20000'],
         ]);
 
-        // Sync legacy `pro_cate` with selected category's `cate_id`
         $category = ! empty($validated['category_id']) ? Category::find($validated['category_id']) : null;
 
-        // Clean & store dynamic client-configurable attributes in JSON + sync legacy pet columns
         $rawAttrs = $request->input('attrs', []);
         $cleanAttrs = [];
         foreach (array_keys(config('cms.catalog_attributes', [])) as $attrKey) {
@@ -168,12 +170,18 @@ class ProductController extends Controller
             }
         }
 
+        // Prevent raw <script> injection inside schema_markup without blocking legacy text
+        $safeSchema = isset($validated['schema_markup'])
+            ? trim(preg_replace('#</?script[^>]*>#i', '', (string) $validated['schema_markup']))
+            : null;
+
         unset($validated['pro_img'], $validated['gallery_images'], $validated['attrs']);
 
         return array_merge($validated, [
             'pro_cate' => $category?->cate_id ?? 0,
             'short_desc' => $sanitizer->clean($validated['short_desc'] ?? null),
             'description' => $sanitizer->clean($validated['description'] ?? null),
+            'schema_markup' => $safeSchema,
             'status' => $request->boolean('status', true),
             'new_arrival' => $request->boolean('new_arrival', false),
             'trending' => $request->boolean('trending', false),
@@ -187,21 +195,40 @@ class ProductController extends Controller
         ]);
     }
 
-    private function storeGalleryImages(Request $request, Product $product, SecureUploadService $uploader): void
+    private function storeGalleryImages(Request $request, Product $product, SecureUploadService $uploader): int
     {
         if (! $request->hasFile('gallery_images')) {
-            return;
+            return 0;
         }
 
+        $hasLegacyImageCol = Schema::hasColumn('product_images', 'image');
+        $hasLegacyProIdCol = Schema::hasColumn('product_images', 'pro_id');
+
+        $count = 0;
         foreach ($request->file('gallery_images') as $index => $file) {
             $path = $uploader->uploadImage($file, 'uploads/products', 1400);
-            ProductImage::create([
+
+            $row = [
                 'product_id' => $product->id,
                 'image_path' => $path,
                 'alt_text' => $product->pro_name,
                 'is_primary' => 0,
                 'display_order' => $index,
-            ]);
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+
+            if ($hasLegacyImageCol) {
+                $row['image'] = $path;
+            }
+            if ($hasLegacyProIdCol) {
+                $row['pro_id'] = $product->pro_id ?? $product->id;
+            }
+
+            DB::table('product_images')->insert($row);
+            $count++;
         }
+
+        return $count;
     }
 }
