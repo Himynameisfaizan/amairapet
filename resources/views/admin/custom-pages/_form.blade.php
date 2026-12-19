@@ -14,6 +14,7 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Page Title (H1) *</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Page Title (H1) *</label>
                 <input type="text" id="cpTitle" name="page_title" value="{{ old('page_title', $page->page_title) }}" required
                        placeholder="e.g. Puppies for Sale in Noida | Trusted Pet Shop Near You"
                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500">
@@ -79,7 +80,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Custom JSON-LD Schema Markup (Optional — Auto WebPage + Breadcrumb schema runs if blank)</label>
                 <textarea name="schema_markup" rows="6"
-                          placeholder='{"@context":"https://schema.org","@type":"WebPage","name":"..."}'
+                          placeholder='{"@@context":"https://schema.org","@@type":"WebPage","name":"..."}'
                           class="w-full px-4 py-2.5 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:border-orange-500">{{ old('schema_markup', $page->schema_markup) }}</textarea>
             </div>
         </div>
