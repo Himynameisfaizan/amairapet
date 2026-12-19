@@ -12,6 +12,7 @@
     $homeHref    = \Illuminate\Support\Facades\Route::has('home') ? route('home') : url('/');
     $breedsHref  = \Illuminate\Support\Facades\Route::has('breeds.index') ? route('breeds.index') : url('/breeds');
     $aboutHref   = \Illuminate\Support\Facades\Route::has('about') ? route('about') : url('/about-us');
+    $locHref     = \Illuminate\Support\Facades\Route::has('locations.index') ? route('locations.index') : url('/locations');
     $galleryHref = \Illuminate\Support\Facades\Route::has('gallery') ? route('gallery') : url('/gallery');
     $blogHref    = \Illuminate\Support\Facades\Route::has('blog.index') ? route('blog.index') : url('/blog');
     $contactHref = \Illuminate\Support\Facades\Route::has('contact') ? route('contact') : url('/contact');
@@ -26,8 +27,7 @@
             <div class="lg:col-span-4 space-y-4">
                 <a href="{{ $homeHref }}" class="inline-flex items-center bg-white rounded-2xl px-4 py-2.5 shadow-md">
                     <img src="{{ $footerLogoUrl ?? $headerLogoUrl ?? asset('assets/img/logo.png') }}"
-                         alt="{{ $siteName }}"
-                         class="h-12 w-auto object-contain">
+                         alt="{{ $siteName }}" class="h-12 w-auto object-contain">
                 </a>
                 <p class="text-sm text-[#E2C8BC] leading-relaxed max-w-sm">
                     {{ $tagline }}. Honest health records, transparent guidance, and lifetime pet parent support.
@@ -60,6 +60,7 @@
                     <li><a href="{{ $homeHref }}" class="hover:text-[#F27B29] transition-colors">Home</a></li>
                     <li><a href="{{ $aboutHref }}" class="hover:text-[#F27B29] transition-colors">About Us</a></li>
                     <li><a href="{{ $breedsHref }}" class="hover:text-[#F27B29] transition-colors">Available Puppies</a></li>
+                    <li><a href="{{ $locHref }}" class="hover:text-[#F27B29] transition-colors">Service Locations</a></li>
                     <li><a href="{{ $galleryHref }}" class="hover:text-[#F27B29] transition-colors">Photo Gallery</a></li>
                     <li><a href="{{ $blogHref }}" class="hover:text-[#F27B29] transition-colors">Pet Care Blog</a></li>
                     <li><a href="{{ $contactHref }}" class="hover:text-[#F27B29] transition-colors">Contact Us</a></li>
