@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BlogController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CustomPageController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\GalleryController;
@@ -36,6 +37,7 @@ Route::prefix($adminPrefix)
         Route::middleware(['admin.auth', 'admin.active'])->group(function () {
             Route::get('/', fn () => redirect()->route('admin.dashboard'));
             Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            Route::get('/custom-pages', [CustomPageController::class, 'index'])->name('custom-pages.index');
 
             // Profile, Password & Cache
             Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

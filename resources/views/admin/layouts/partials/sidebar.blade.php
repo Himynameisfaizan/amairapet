@@ -36,9 +36,11 @@
                 ['label' => 'SEO & Schema', 'route' => 'admin.seo.index', 'active' => 'admin.seo.*', 'enabled' => $modules['seo'] ?? true, 'permission' => 'manage_seo', 'icon' => 'globe'],
                 ['label' => 'Site Settings', 'route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'enabled' => $modules['settings'] ?? true, 'permission' => 'manage_settings', 'icon' => 'cog'],
                 ['label' => 'Profile & Security', 'route' => 'admin.profile.edit', 'active' => 'admin.profile.*', 'enabled' => true, 'permission' => null, 'icon' => 'shield'],
+                ['label' => 'Custom Pages', 'route' => 'admin.custom-pages.index', 'active' => 'admin.custom-pages.*', 'enabled' => $modules['custom-pages'] ?? true, 'permission' => 'manage_custom_pages', 'icon' => 'file'],
             ],
         ],
-    ];
+
+        ];
 @endphp
 
 <aside class="fixed inset-y-0 left-0 z-50 flex flex-col bg-slate-900 text-slate-200 transition-all duration-200"
@@ -112,6 +114,16 @@
                 </ul>
             </div>
         @endforeach
+
+        <div class="pt-2">
+    <a href="https://example.com" target="_blank" rel="noopener"
+       class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-slate-400 hover:bg-slate-800/70 hover:text-white transition-all duration-150">
+        <svg class="h-[18px] w-[18px] shrink-0 text-slate-400 group-hover:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+        </svg>
+        <span class="truncate" x-show="!sidebarCollapsed">Custom Link</span>
+    </a>
+</div>
     </nav>
 
     {{-- Sidebar Footer --}}
