@@ -17,33 +17,53 @@
 
     $googleReviews = [];
 
-    // 1. Load live active rows from `testimonials` table
+    // 1. Load live active rows from `testimonials` table (supports new & legacy columns)
     if (isset($testimonials) && $testimonials->isNotEmpty()) {
         foreach ($testimonials->values() as $idx => $t) {
-            $name   = trim((string) ($t->name ?? 'Happy Pet Parent'));
-            $rating = (int) ($t->rating ?? 0);
-            if ($rating < 1 || $rating > 5) {
-                $rating = 5; // Default 5 stars for legacy rows with rating = 0
+            $rawName   = trim((string) ($t->client_name ?? $t->name ?? 'Happy Pet Parent'));
+            $rawReview = trim(strip_tags($cleanBrand((string) ($t->review ?? $t->message ?? ''))));
+
+            if ($rawReview === '') {
+                continue;
             }
 
-            $avatarImg = (!empty($t->image) && MediaService::existsOnDisk($t->image, 'testimonials'))
-                ? MediaService::url($t->image, 'testimonials')
+            $rating = (int) ($t->rating ?? 5);
+            if ($rating < 1 || $rating > 5) {
+                $rating = 5;
+            }
+
+            $rawAvatar = $t->avatar ?? $t->image ?? null;
+            $avatarImg = (!empty($rawAvatar) && MediaService::existsOnDisk($rawAvatar, 'testimonials'))
+                ? MediaService::url($rawAvatar, 'testimonials')
                 : null;
+
+            $sourceRaw = strtolower(trim((string) ($t->source ?? 'google')));
+            $sourceLabel = match ($sourceRaw) {
+                'google'    => 'Posted on Google',
+                'whatsapp'  => 'Shared on WhatsApp',
+                'instagram' => 'Shared on Instagram',
+                'facebook'  => 'Posted on Facebook',
+                default     => 'Posted on ' . ucfirst($sourceRaw ?: 'Google'),
+            };
 
             $timeLabel = !empty($t->created_at)
                 ? \Carbon\Carbon::parse($t->created_at)->diffForHumans()
                 : 'Verified Review';
 
             $googleReviews[] = [
-                'name'     => $name,
-                'initials' => $makeInitials($name),
-                'avatar'   => $avatarImg,
-                'avatarBg' => $avatarPalette[$idx % count($avatarPalette)],
-                'breed'    => trim((string) ($t->designation ?? '')) ?: 'Happy Pet Parent',
-                'location' => trim((string) ($t->client_company ?? '')) ?: 'Delhi NCR',
-                'time'     => $timeLabel,
-                'rating'   => $rating,
-                'text'     => trim(strip_tags($cleanBrand($t->message ?? ''))),
+                'name'        => $rawName,
+                'initials'    => $makeInitials($rawName),
+                'avatar'      => $avatarImg,
+                'avatarBg'    => $avatarPalette[$idx % count($avatarPalette)],
+                'designation' => trim((string) ($t->designation ?? '')) ?: 'Verified Pet Parent',
+                'location'    => trim((string) ($t->client_company ?? '')) ?: 'Delhi NCR',
+                'time'        => $timeLabel,
+                'rating'      => $rating,
+                'text'        => $rawReview,
+                'is_verified' => isset($t->is_verified) ? (bool) $t->is_verified : true,
+                'source'      => $sourceRaw,
+                'sourceLabel' => $sourceLabel,
+                'video_url'   => trim((string) ($t->video_url ?? '')),
             ];
         }
     }
@@ -52,37 +72,19 @@
     if (empty($googleReviews)) {
         $googleReviews = [
             [
-                'name'     => 'Rohan & Meera Malhotra',
-                'initials' => 'RM',
-                'avatar'   => null,
-                'avatarBg' => '#F27B29',
-                'breed'    => 'Golden Retriever Parent',
-                'location' => 'South Delhi',
-                'time'     => '2 weeks ago',
-                'rating'   => 5,
-                'text'     => 'Best decision bringing our Golden Retriever home from ' . $siteName . '! They showed us the live puppy on video call first, shared the original vaccination card with vet stamps, and even followed up after a week.',
-            ],
-            [
-                'name'     => 'Ananya Verma',
-                'initials' => 'AV',
-                'avatar'   => null,
-                'avatarBg' => '#A84B36',
-                'breed'    => 'Shih Tzu Parent',
-                'location' => 'Noida',
-                'time'     => '1 month ago',
-                'rating'   => 5,
-                'text'     => 'Main first-time dog parent thi aur kaafi nervous thi about health and grooming. Team ne bahut patiently Shih Tzu aur Toy Poodle ka difference samjhaya. Hamara puppy super active aur healthy hai!',
-            ],
-            [
-                'name'     => 'Siddharth Kapoor',
-                'initials' => 'SK',
-                'avatar'   => null,
-                'avatarBg' => '#4A231E',
-                'breed'    => 'Siberian Husky Parent',
-                'location' => 'Gurgaon',
-                'time'     => '1 month ago',
-                'rating'   => 5,
-                'text'     => '100% transparent experience. They invited us to visit, meet the puppy, and verify every record. They also gave us an honest summer care checklist for Delhi weather. Highly recommended!',
+                'name'        => 'Rohan & Meera Malhotra',
+                'initials'    => 'RM',
+                'avatar'      => null,
+                'avatarBg'    => '#F27B29',
+                'designation' => 'Golden Retriever Parent',
+                'location'    => 'South Delhi',
+                'time'        => '2 weeks ago',
+                'rating'      => 5,
+                'text'        => 'Best decision bringing our Golden Retriever home from ' . $siteName . '! They showed us the live puppy on video call first, shared the original vaccination card with vet stamps, and even followed up after a week.',
+                'is_verified' => true,
+                'source'      => 'google',
+                'sourceLabel' => 'Posted on Google',
+                'video_url'   => '',
             ],
         ];
     }
@@ -90,16 +92,16 @@
     $totalReviews = count($googleReviews);
     $avgScore     = $totalReviews > 0
         ? number_format(array_sum(array_column($googleReviews, 'rating')) / $totalReviews, 1)
-        : '4.9';
+        : '5.0';
     $totalPages   = max(1, (int) ceil($totalReviews / 3));
 
-    $ratingBars = [
-        ['star' => 5, 'pct' => 94],
-        ['star' => 4, 'pct' => 5],
-        ['star' => 3, 'pct' => 1],
-        ['star' => 2, 'pct' => 0],
-        ['star' => 1, 'pct' => 0],
-    ];
+    // Calculate live star breakdown percentages from active reviews
+    $ratingBars = [];
+    for ($star = 5; $star >= 1; $star--) {
+        $cnt = count(array_filter($googleReviews, fn ($r) => (int) $r['rating'] === $star));
+        $pct = $totalReviews > 0 ? (int) round(($cnt / $totalReviews) * 100) : 0;
+        $ratingBars[] = ['star' => $star, 'pct' => $pct];
+    }
 @endphp
 
 <section id="google-reviews" class="relative py-20 lg:py-28 bg-[#FFFDFB] overflow-hidden">
@@ -131,7 +133,9 @@
                                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.967a1 1 0 00.95.69h4.175c.969 0 1.371 1.24.588 1.81l-3.378 2.455a1 1 0 00-.364 1.118l1.287 3.967c.3.921-.755 1.688-1.54 1.118l-3.378-2.454a1 1 0 00-1.175 0l-3.378 2.454c-.784.57-1.838-.197-1.539-1.118l1.287-3.967a1 1 0 00-.364-1.118L2.05 9.394c-.783-.57-.38-1.81.588-1.81h4.175a1 1 0 00.95-.69l1.286-3.967z"/></svg>
                                 @endfor
                             </div>
-                            <p class="text-xs font-semibold text-[#6B443B] mt-1">Trusted by Real Pet Parents</p>
+                            <p class="text-xs font-semibold text-[#6B443B] mt-1">
+                                Based on {{ $totalReviews }} Verified {{ \Illuminate\Support\Str::plural('Review', $totalReviews) }}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -193,10 +197,12 @@
 
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-1.5">
-                                            <h3 class="text-sm font-extrabold text-[#4A231E] truncate">{{ $rev['name'] }}</h3>
-                                            <svg class="w-4 h-4 text-[#1D9BF0] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified Reviewer">
-                                                <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5a.749.749 0 01-1.154.114l-2.25-2.25a.75.75 0 111.06-1.06l1.606 1.605 3.822-5.733a.75.75 0 011.25.824z"/>
-                                            </svg>
+                                            <h3 class="text-sm font-extrabold text-[#4A231E] truncate capitalize">{{ $rev['name'] }}</h3>
+                                            @if($rev['is_verified'])
+                                                <svg class="w-4 h-4 text-[#1D9BF0] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified Reviewer">
+                                                    <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5a.749.749 0 01-1.154.114l-2.25-2.25a.75.75 0 111.06-1.06l1.606 1.605 3.822-5.733a.75.75 0 011.25.824z"/>
+                                                </svg>
+                                            @endif
                                         </div>
                                         <p class="text-[11px] font-medium text-[#8C685D] truncate">
                                             {{ $rev['location'] }} • {{ $rev['time'] }}
@@ -221,21 +227,32 @@
                                     @endfor
                                 </div>
                                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFF0E4] text-[#A84B36]">
-                                    {{ $rev['breed'] }}
+                                    {{ $rev['designation'] }}
                                 </span>
                             </div>
 
                             <p class="mt-4 text-sm text-[#4A231E] leading-relaxed">
-                                “{{ $rev['text'] }}”
+                                “{!! nl2br(e($rev['text'])) !!}”
                             </p>
+
+                            @if(!empty($rev['video_url']))
+                                <a href="{{ $rev['video_url'] }}" target="_blank" rel="noopener noreferrer"
+                                   class="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#F27B29] hover:text-[#A84B36]">
+                                    <span>▶ Watch Video Review</span>
+                                </a>
+                            @endif
                         </div>
 
                         <div class="mt-5 pt-3.5 border-t border-[#F6ECE4] flex items-center justify-between text-[11px] text-[#8C685D] font-semibold">
-                            <span class="inline-flex items-center gap-1 text-[#1D8F4E]">
-                                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                                Verified Adoption
-                            </span>
-                            <span>Posted on Google</span>
+                            @if($rev['is_verified'])
+                                <span class="inline-flex items-center gap-1 text-[#1D8F4E]">
+                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                    Verified Customer
+                                </span>
+                            @else
+                                <span>Pet Parent Feedback</span>
+                            @endif
+                            <span>{{ $rev['sourceLabel'] }}</span>
                         </div>
                     </article>
                 @endforeach
