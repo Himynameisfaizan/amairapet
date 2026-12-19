@@ -856,15 +856,35 @@ class PageController extends Controller
         } catch (\Throwable $e) { return []; }
     }
 
-    protected function getTestimonials(int $limit = 12): array
+protected function getTestimonials(int $limit = 12): array
     {
         try {
             if (!Schema::hasTable('testimonials')) return [];
+
             $q = DB::table('testimonials')->where('status', 1);
-            if (Schema::hasColumn('testimonials', 'featured'))      $q->orderByDesc('featured');
-            if (Schema::hasColumn('testimonials', 'display_order')) $q->orderBy('display_order', 'asc');
-            return $q->orderByDesc('test_id')->limit($limit)->get()->map(fn ($r) => (array) $r)->all();
-        } catch (\Throwable $e) { return []; }
+
+            if (Schema::hasColumn('testimonials', 'deleted_at')) {
+                $q->whereNull('deleted_at');
+            }
+            if (Schema::hasColumn('testimonials', 'is_featured')) {
+                $q->orderByDesc('is_featured');
+            } elseif (Schema::hasColumn('testimonials', 'featured')) {
+                $q->orderByDesc('featured');
+            }
+            if (Schema::hasColumn('testimonials', 'display_order')) {
+                $q->orderBy('display_order', 'asc');
+            }
+
+            $pk = Schema::hasColumn('testimonials', 'id') ? 'id' : 'test_id';
+
+            return $q->orderByDesc($pk)
+                ->limit($limit)
+                ->get()
+                ->map(fn ($r) => (array) $r)
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     protected function getVideos(int $limit = 12): array
